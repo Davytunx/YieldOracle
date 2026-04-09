@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YieldOracle - AI Harvest Forecasting</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-green: #2E7D32;
+            --light-green: #81C784;
+            --amber-gold: #F9A825;
+            --dark-text: #1A1A2E;
+            --card-bg: #FFFFFF;
+            --page-bg: #F5F7F0;
+            --error-red: #D32F2F;
+            --success-green: #388E3C;
+            --warning-amber: #FFA000;
+            --info-blue: #1976D2;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--page-bg);
+            color: var(--dark-text);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, h4 {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 700;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* Transitions */
+        .screen {
+            display: none;
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* API Key Header */
+        .api-key-banner {
+            background: #333;
+            color: white;
+            padding: 10px;
+            text-align: center;
+            font-size: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .api-key-banner input {
+            background: #444;
+            border: 1px solid #555;
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin-left: 10px;
+            width: 250px;
+        }
+
+        /* Screen 1: Landing Hero */
+        .hero {
+            height: 100vh;
+            background: linear-gradient(135deg, #2E7D32 0%, #1B5E20 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: url('https://picsum.photos/seed/farm/1920/1080') center/cover no-repeat;
+            opacity: 0.2;
+            mix-blend-mode: overlay;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            max-width: 800px;
+        }
+
+        .hero h1 {
+            font-size: clamp(3rem, 8vw, 5rem);
+            margin-bottom: 20px;
+            letter-spacing: -2px;
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            margin-bottom: 40px;
+            opacity: 0.9;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 16px 32px;
+            border-radius: 50px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border: none;
+            font-size: 1rem;
+        }
+
+        .btn-primary {
+            background-color: var(--amber-gold);
+            color: var(--dark-text);
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .btn-green {
+            background-color: var(--primary-green);
+            color: white;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        /* Screen 2: Form */
+        .form-container {
+            max-width: 600px;
+            margin: 60px auto;
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #DDD;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-family: inherit;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: var(--primary-green);
+            box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.1);
+        }
+
+        .range-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .range-container input {
+            flex: 1;
+        }
+
+        .range-value {
+            font-weight: 600;
+            min-width: 60px;
+        }
+
+        /* Screen 3: Loading */
+        .loading-screen {
+            height: 80vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(46, 125, 50, 0.1);
+            border-top: 5px solid var(--primary-green);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 30px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-status {
+            font-size: 1.2rem;
+            color: var(--primary-green);
+            font-weight: 500;
+            height: 1.5em;
+        }
+
+        /* Screen 4: Dashboard */
+        .dashboard {
+            padding: 40px 0;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        }
+
+        .col-12 { grid-column: span 12; }
+        .col-8 { grid-column: span 8; }
+        .col-4 { grid-column: span 4; }
+        .col-6 { grid-column: span 6; }
+        .col-3 { grid-column: span 3; }
+
+        @media (max-width: 992px) {
+            .col-8, .col-4, .col-6, .col-3 { grid-column: span 12; }
+        }
+
+        /* Summary Card */
+        .summary-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 6px solid var(--primary-green);
+        }
+
+        .summary-info h2 { margin-bottom: 5px; }
+        .summary-info p { color: #666; font-size: 0.9rem; }
+
+        .weather-widget {
+            text-align: right;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .weather-temp {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--primary-green);
+        }
+
+        /* Yield Card */
+        .yield-card {
+            text-align: center;
+            background: linear-gradient(to bottom right, #FFFFFF, #F1F8E9);
+        }
+
+        .yield-value {
+            font-size: 4rem;
+            font-weight: 800;
+            color: var(--primary-green);
+            line-height: 1;
+            margin: 10px 0;
+        }
+
+        .yield-unit { font-size: 1.5rem; color: #666; }
+
+        .gauge-container {
+            margin: 20px 0;
+            height: 12px;
+            background: #EEE;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .gauge-bar {
+            height: 100%;
+            width: 0%;
+            transition: width 1s ease-in-out;
+        }
+
+        .gauge-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #888;
+            margin-top: 5px;
+        }
+
+        .revenue-callout {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(249, 168, 37, 0.1);
+            border-radius: 8px;
+            border: 1px dashed var(--amber-gold);
+        }
+
+        .revenue-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #E65100;
+        }
+
+        /* Risk Cards */
+        .risk-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 24px;
+        }
+
+        .risk-card {
+            padding: 20px;
+            border-radius: 12px;
+            position: relative;
+            border: 1px solid transparent;
+        }
+
+        .risk-icon { font-size: 2rem; margin-bottom: 10px; }
+        .risk-title { font-weight: 700; margin-bottom: 5px; font-size: 1rem; }
+        .risk-desc { font-size: 0.85rem; color: #555; }
+
+        .risk-badge {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .risk-low { background: #E8F5E9; color: #2E7D32; border-color: #C8E6C9; }
+        .risk-medium { background: #FFF8E1; color: #F57F17; border-color: #FFECB3; }
+        .risk-high { background: #FFEBEE; color: #C62828; border-color: #FFCDD2; }
+
+        /* Calendar */
+        .calendar-strip {
+            display: flex;
+            overflow-x: auto;
+            gap: 5px;
+            padding-bottom: 10px;
+        }
+
+        .calendar-month {
+            flex: 1;
+            min-width: 80px;
+            text-align: center;
+            padding: 15px 5px;
+            background: #F9F9F9;
+            border-radius: 8px;
+            font-size: 0.8rem;
+        }
+
+        .month-name { font-weight: 700; display: block; margin-bottom: 5px; }
+
+        .period-indicator {
+            height: 6px;
+            border-radius: 3px;
+            margin-top: 5px;
+        }
+
+        .planting { background: var(--success-green); }
+        .growing { background: var(--info-blue); }
+        .harvest { background: var(--amber-gold); }
+        .current-month { border: 2px solid var(--primary-green); background: #E8F5E9; }
+
+        /* Recommendations */
+        .recommendation-list {
+            list-style: none;
+        }
+
+        .recommendation-item {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #F9F9F9;
+            border-radius: 8px;
+            transition: transform 0.2s;
+        }
+
+        .recommendation-item:hover { transform: translateX(5px); }
+        .rec-icon { font-size: 1.5rem; }
+        .rec-text b { display: block; color: var(--primary-green); margin-bottom: 2px; }
+        .rec-text p { font-size: 0.9rem; color: #555; }
+
+        /* Price Forecast */
+        .price-callout {
+            background: linear-gradient(45deg, var(--amber-gold), #FFD54F);
+            padding: 20px;
+            border-radius: 12px;
+            color: var(--dark-text);
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        /* Action Buttons */
+        .action-bar {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 40px;
+        }
+
+        .btn-outline {
+            border: 2px solid var(--primary-green);
+            color: var(--primary-green);
+            background: transparent;
+        }
+
+        .btn-outline:hover { background: var(--primary-green); color: white; }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 40px 0;
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: #EEE;
+            padding: 6px 12px;
+            border-radius: 20px;
+            margin-top: 10px;
+        }
+
+        /* Error Message */
+        .error-toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--error-red);
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            z-index: 2000;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="api-key-banner">
+        🔑 Gemini API Key: <input type="password" id="apiKeyInput" placeholder="Enter your Gemini API key..." onchange="saveApiKey()">
+        <span style="opacity: 0.6; margin-left: 10px;">(Stored locally)</span>
+    </div>
+
+    <!-- Screen 1: Landing -->
+    <section id="screen-landing" class="screen active">
+        <div class="hero">
+            <div class="hero-content container">
+                <div style="font-size: 4rem; margin-bottom: 20px;">🌱</div>
+                <h1>YieldOracle</h1>
+                <p>AI-Powered Harvest Forecasting for West African Smallholder Farmers</p>
+                <button class="btn btn-primary" onclick="navigateTo('screen-form')">Get My Forecast</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Screen 2: Form -->
+    <section id="screen-form" class="screen">
+        <div class="container">
+            <div class="form-container">
+                <h2 style="margin-bottom: 20px; text-align: center;">Farm Details</h2>
+                <form id="farmerForm" onsubmit="handleFormSubmit(event)">
+                    <div class="form-group">
+                        <label>Farmer Name</label>
+                        <input type="text" id="farmerName" required placeholder="Enter your name">
+                    </div>
+                    <div class="form-group">
+                        <label>Country</label>
+                        <select id="country" required>
+                            <option value="Nigeria">Nigeria</option>
+                            <option value="Ghana">Ghana</option>
+                            <option value="Senegal">Senegal</option>
+                            <option value="Mali">Mali</option>
+                            <option value="Burkina Faso">Burkina Faso</option>
+                            <option value="Ivory Coast">Ivory Coast</option>
+                            <option value="Niger">Niger</option>
+                            <option value="Cameroon">Cameroon</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Region / Village</label>
+                        <input type="text" id="region" required placeholder="e.g. Kano, Ashanti, Casamance">
+                    </div>
+                    <div class="form-group">
+                        <label>Crop Type</label>
+                        <select id="crop" required>
+                            <option value="Maize">Maize</option>
+                            <option value="Cassava">Cassava</option>
+                            <option value="Yam">Yam</option>
+                            <option value="Rice">Rice</option>
+                            <option value="Sorghum">Sorghum</option>
+                            <option value="Millet">Millet</option>
+                            <option value="Groundnut">Groundnut</option>
+                            <option value="Cowpea">Cowpea</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Farm Size (Hectares)</label>
+                        <div class="range-container">
+                            <input type="range" id="farmSize" min="0.5" max="10" step="0.5" value="1" oninput="updateRangeValue(this.value)">
+                            <span class="range-value" id="farmSizeValue">1.0 ha</span>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Current Season</label>
+                        <select id="season" required>
+                            <option value="Dry Season">Dry Season</option>
+                            <option value="Rainy Season">Rainy Season</option>
+                            <option value="Harmattan">Harmattan</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Soil Type</label>
+                        <select id="soil" required>
+                            <option value="Sandy">Sandy</option>
+                            <option value="Clay">Clay</option>
+                            <option value="Loamy">Loamy</option>
+                            <option value="Mixed">Mixed</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Language Preference</label>
+                        <select id="language" required>
+                            <option value="English">English</option>
+                            <option value="Hausa">Hausa</option>
+                            <option value="Yoruba">Yoruba</option>
+                            <option value="French">French</option>
+                            <option value="Twi">Twi</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-green">Analyze My Farm →</button>
+                    <button type="button" class="btn btn-outline" style="width: 100%; margin-top: 10px;" onclick="navigateTo('screen-landing')">Back</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Screen 3: Loading -->
+    <section id="screen-loading" class="screen">
+        <div class="container loading-screen">
+            <div class="spinner"></div>
+            <div class="loading-status" id="loadingStatus">Analyzing regional weather patterns...</div>
+        </div>
+    </section>
+
+    <!-- Screen 4: Dashboard -->
+    <section id="screen-dashboard" class="screen">
+        <div class="container dashboard">
+            <div class="dashboard-grid">
+                
+                <!-- Section A: Summary -->
+                <div class="card col-12 summary-card">
+                    <div class="summary-info">
+                        <h2 id="dashFarmerName">Farmer Name</h2>
+                        <p id="dashFarmDetails">Maize • Kano, Nigeria • 2.5 ha</p>
+                    </div>
+                    <div class="weather-widget" id="weatherWidget">
+                        <div style="text-align: right">
+                            <div id="weatherDesc">Partly Cloudy</div>
+                            <div style="font-size: 0.8rem; opacity: 0.7">Humidity: <span id="weatherHum">65</span>%</div>
+                        </div>
+                        <div class="weather-temp" id="weatherTemp">28°C</div>
+                        <div style="font-size: 2.5rem">🌦️</div>
+                    </div>
+                </div>
+
+                <!-- Section B: Yield Forecast -->
+                <div class="card col-4 yield-card">
+                    <h3 style="opacity: 0.7; font-size: 0.9rem; text-transform: uppercase;">Predicted Yield</h3>
+                    <div class="yield-value"><span id="yieldKg">2,400</span> <span class="yield-unit">kg</span></div>
+                    <p style="font-size: 0.9rem; color: #666;"><span id="yieldPerHa">960</span> kg per hectare</p>
+                    
+                    <div class="gauge-container">
+                        <div class="gauge-bar" id="yieldGauge" style="width: 75%; background: var(--success-green);"></div>
+                    </div>
+                    <div class="gauge-labels">
+                        <span>Poor</span>
+                        <span>Average</span>
+                        <span>Good</span>
+                        <span>Excellent</span>
+                    </div>
+
+                    <div class="revenue-callout">
+                        <div style="font-size: 0.8rem; opacity: 0.8;">Estimated Revenue</div>
+                        <div class="revenue-value" id="revenueValue">₦ 1,200,000</div>
+                    </div>
+                </div>
+
+                <!-- Section E: AI Forecast Chart -->
+                <div class="card col-8">
+                    <h3>Yield Forecast (12 Months)</h3>
+                    <div style="height: 300px; position: relative;">
+                        <canvas id="yieldChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Section C: Risk Alerts -->
+                <div class="col-12">
+                    <h3>Risk Assessment</h3>
+                    <div class="risk-grid" id="riskGrid">
+                        <!-- Risk cards will be injected here -->
+                    </div>
+                </div>
+
+                <!-- Section D: Planting Calendar -->
+                <div class="card col-12">
+                    <h3>Optimal Planting Calendar</h3>
+                    <div class="calendar-strip" id="calendarStrip">
+                        <!-- Calendar months will be injected here -->
+                    </div>
+                    <div style="display: flex; gap: 20px; margin-top: 15px; font-size: 0.8rem; justify-content: center;">
+                        <span style="display: flex; align-items: center; gap: 5px;"><span class="period-indicator planting" style="width: 12px; height: 12px;"></span> Planting</span>
+                        <span style="display: flex; align-items: center; gap: 5px;"><span class="period-indicator growing" style="width: 12px; height: 12px;"></span> Growing</span>
+                        <span style="display: flex; align-items: center; gap: 5px;"><span class="period-indicator harvest" style="width: 12px; height: 12px;"></span> Harvest</span>
+                    </div>
+                </div>
+
+                <!-- Section F: Recommendations -->
+                <div class="card col-6">
+                    <h3>Smart Recommendations</h3>
+                    <div class="recommendation-list" id="recommendationList">
+                        <!-- Recommendations will be injected here -->
+                    </div>
+                </div>
+
+                <!-- Section G: Price Forecast -->
+                <div class="card col-6">
+                    <h3>Market Price Forecast</h3>
+                    <div style="height: 250px;">
+                        <canvas id="priceChart"></canvas>
+                    </div>
+                    <div class="price-callout" id="priceCallout">
+                        <strong>Best time to sell:</strong> <span id="bestSellMonth">October</span>
+                    </div>
+                </div>
+
+                <!-- Section H: Action Buttons -->
+                <div class="col-12 action-bar">
+                    <button class="btn btn-outline" onclick="window.print()">Download Report as PDF</button>
+                    <button class="btn btn-primary" onclick="navigateTo('screen-form')">Start New Forecast</button>
+                    <button class="btn btn-outline" onclick="shareResults()">Share Results</button>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <p>&copy; 2026 YieldOracle. Empowering West African Farmers.</p>
+        <div class="badge">
+            <span>Built with Gemini AI + Google Firebase</span>
+        </div>
+    </footer>
+
+    <div class="error-toast" id="errorToast">Error message here</div>
+
+    <script>
+        // State Management
+        let currentScreen = 'screen-landing';
+        let yieldChart = null;
+        let priceChart = null;
+        let farmerData = {};
+        let aiResponse = null;
+
+        // Initialize API Key from localStorage
+        document.getElementById('apiKeyInput').value = localStorage.getItem('gemini_api_key') || '';
+
+        function saveApiKey() {
+            const key = document.getElementById('apiKeyInput').value;
+            localStorage.setItem('gemini_api_key', key);
+        }
+
+        function navigateTo(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            currentScreen = screenId;
+            window.scrollTo(0, 0);
+        }
+
+        function updateRangeValue(val) {
+            document.getElementById('farmSizeValue').innerText = val + ' ha';
+        }
+
+        function showError(msg) {
+            const toast = document.getElementById('errorToast');
+            toast.innerText = msg;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 5000);
+        }
+
+        // Form Submission
+        async function handleFormSubmit(event) {
+            event.preventDefault();
+            
+            const apiKey = localStorage.getItem('gemini_api_key');
+            if (!apiKey) {
+                showError("Please enter your Gemini API key at the top of the page.");
+                return;
+            }
+
+            farmerData = {
+                name: document.getElementById('farmerName').value,
+                country: document.getElementById('country').value,
+                region: document.getElementById('region').value,
+                crop: document.getElementById('crop').value,
+                farmSize: document.getElementById('farmSize').value,
+                season: document.getElementById('season').value,
+                soil: document.getElementById('soil').value,
+                language: document.getElementById('language').value
+            };
+
+            navigateTo('screen-loading');
+            startLoadingAnimation();
+
+            try {
+                // 1. Get Weather Data
+                const weatherData = await fetchWeatherData(farmerData.region, farmerData.country);
+                
+                // 2. Get AI Forecast from Gemini
+                aiResponse = await fetchAIForecast(farmerData, weatherData);
+                
+                // 3. Populate Dashboard
+                populateDashboard(farmerData, weatherData, aiResponse);
+                
+                navigateTo('screen-dashboard');
+            } catch (error) {
+                console.error(error);
+                showError("Failed to generate forecast. Please check your API key and try again.");
+                navigateTo('screen-form');
+            }
+        }
+
+        function startLoadingAnimation() {
+            const statuses = [
+                "Analyzing regional weather patterns...",
+                "Consulting crop yield database...",
+                "Calculating pest risk factors...",
+                "Generating your personalized forecast..."
+            ];
+            let i = 0;
+            const interval = setInterval(() => {
+                if (currentScreen !== 'screen-loading') {
+                    clearInterval(interval);
+                    return;
+                }
+                document.getElementById('loadingStatus').innerText = statuses[i % statuses.length];
+                i++;
+            }, 2000);
+        }
+
+        // API Integrations
+        async function fetchWeatherData(region, country) {
+            try {
+                // Geocoding
+                const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(region + ', ' + country)}&count=1&language=en&format=json`;
+                const geoRes = await fetch(geoUrl);
+                const geoData = await geoRes.json();
+                
+                if (!geoData.results || geoData.results.length === 0) {
+                    return { temp: 28, humidity: 60, rainfall: 10, desc: "Data unavailable" };
+                }
+
+                const { latitude, longitude } = geoData.results[0];
+                
+                // Weather
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current_weather=true&hourly=relativehumidity_2m,precipitation&timezone=auto`;
+                const weatherRes = await fetch(weatherUrl);
+                const weatherData = await weatherRes.json();
+
+                return {
+                    temp: weatherData.current_weather.temperature,
+                    humidity: weatherData.hourly.relativehumidity_2m[0],
+                    rainfall: weatherData.hourly.precipitation[0],
+                    desc: "Live Data"
+                };
+            } catch (e) {
+                return { temp: 28, humidity: 60, rainfall: 10, desc: "Simulated Data" };
+            }
+        }
+
+        async function fetchAIForecast(farmer, weather) {
+            const apiKey = localStorage.getItem('gemini_api_key');
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `
+                You are YieldOracle, an expert agricultural AI for West Africa.
+                Based on the following farmer data and current weather, generate a detailed harvest forecast.
+                
+                Farmer Data:
+                - Name: ${farmer.name}
+                - Location: ${farmer.region}, ${farmer.country}
+                - Crop: ${farmer.crop}
+                - Farm Size: ${farmer.farmSize} hectares
+                - Season: ${farmer.season}
+                - Soil: ${farmer.soil}
+                - Language: ${farmer.language}
+                
+                Current Weather:
+                - Temp: ${weather.temp}°C
+                - Humidity: ${weather.humidity}%
+                
+                Return a JSON object with exactly this structure:
+                {
+                    "yield": {
+                        "totalKg": number,
+                        "perHectare": number,
+                        "qualityScore": number (0-100),
+                        "revenue": string (formatted with currency symbol)
+                    },
+                    "risks": [
+                        { "type": "Weather", "level": "low|medium|high", "desc": "string", "icon": "🌦️" },
+                        { "type": "Pest", "level": "low|medium|high", "desc": "string", "icon": "🐛" },
+                        { "type": "Disease", "level": "low|medium|high", "desc": "string", "icon": "🦠" },
+                        { "type": "Market", "level": "low|medium|high", "desc": "string", "icon": "💰" }
+                    ],
+                    "calendar": {
+                        "planting": [month_indices],
+                        "growing": [month_indices],
+                        "harvest": [month_indices]
+                    },
+                    "chartData": {
+                        "optimistic": [12 numbers],
+                        "realistic": [12 numbers],
+                        "pessimistic": [12 numbers]
+                    },
+                    "recommendations": [
+                        { "title": "string", "text": "string", "icon": "emoji" }
+                    ],
+                    "priceForecast": {
+                        "months": ["Month1", ...],
+                        "prices": [6 numbers],
+                        "bestMonth": "string"
+                    }
+                }
+                
+                IMPORTANT: 
+                1. All text (titles, descriptions, recommendations) MUST be in ${farmer.language}.
+                2. Yield numbers must be realistic for ${farmer.crop} in ${farmer.country}.
+                3. Currency for revenue: NGN for Nigeria, GHS for Ghana, XOF for others.
+                4. Return ONLY valid JSON.
+            `;
+
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: systemPrompt }] }],
+                    generationConfig: { responseMimeType: "application/json" }
+                })
+            });
+
+            if (!response.ok) throw new Error("Gemini API error");
+            
+            const data = await response.json();
+            const text = data.candidates[0].content.parts[0].text;
+            return JSON.parse(text);
+        }
+
+        // Dashboard Population
+        function populateDashboard(farmer, weather, ai) {
+            // Summary
+            document.getElementById('dashFarmerName').innerText = farmer.name;
+            document.getElementById('dashFarmDetails').innerText = `${farmer.crop} • ${farmer.region}, ${farmer.country} • ${farmer.farmSize} ha`;
+            
+            // Weather
+            document.getElementById('weatherTemp').innerText = Math.round(weather.temp) + '°C';
+            document.getElementById('weatherHum').innerText = weather.humidity;
+            document.getElementById('weatherDesc').innerText = weather.desc;
+
+            // Yield
+            document.getElementById('yieldKg').innerText = ai.yield.totalKg.toLocaleString();
+            document.getElementById('yieldPerHa').innerText = ai.yield.perHectare.toLocaleString();
+            document.getElementById('revenueValue').innerText = ai.yield.revenue;
+            
+            const gauge = document.getElementById('yieldGauge');
+            gauge.style.width = ai.yield.qualityScore + '%';
+            if (ai.yield.qualityScore < 40) gauge.style.backgroundColor = 'var(--error-red)';
+            else if (ai.yield.qualityScore < 70) gauge.style.backgroundColor = 'var(--amber-gold)';
+            else gauge.style.backgroundColor = 'var(--success-green)';
+
+            // Risks
+            const riskGrid = document.getElementById('riskGrid');
+            riskGrid.innerHTML = ai.risks.map(risk => `
+                <div class="card risk-card">
+                    <span class="risk-badge risk-${risk.level}">${risk.level}</span>
+                    <div class="risk-icon">${risk.icon}</div>
+                    <div class="risk-title">${risk.type}</div>
+                    <div class="risk-desc">${risk.desc}</div>
+                </div>
+            `).join('');
+
+            // Calendar
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            const currentMonthIdx = new Date().getMonth();
+            const calendarStrip = document.getElementById('calendarStrip');
+            calendarStrip.innerHTML = months.map((m, i) => {
+                let classes = 'calendar-month';
+                if (i === currentMonthIdx) classes += ' current-month';
+                
+                let periods = '';
+                if (ai.calendar.planting.includes(i)) periods += '<div class="period-indicator planting"></div>';
+                if (ai.calendar.growing.includes(i)) periods += '<div class="period-indicator growing"></div>';
+                if (ai.calendar.harvest.includes(i)) periods += '<div class="period-indicator harvest"></div>';
+
+                return `
+                    <div class="${classes}">
+                        <span class="month-name">${m}</span>
+                        ${periods}
+                    </div>
+                `;
+            }).join('');
+
+            // Recommendations
+            const recList = document.getElementById('recommendationList');
+            recList.innerHTML = ai.recommendations.map(rec => `
+                <div class="recommendation-item">
+                    <div class="rec-icon">${rec.icon}</div>
+                    <div class="rec-text">
+                        <b>${rec.title}</b>
+                        <p>${rec.text}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            // Charts
+            renderYieldChart(ai.chartData);
+            renderPriceChart(ai.priceForecast);
+            document.getElementById('bestSellMonth').innerText = ai.priceForecast.bestMonth;
+        }
+
+        function renderYieldChart(data) {
+            const ctx = document.getElementById('yieldChart').getContext('2d');
+            if (yieldChart) yieldChart.destroy();
+
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            
+            yieldChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: months,
+                    datasets: [
+                        {
+                            label: 'Optimistic',
+                            data: data.optimistic,
+                            borderColor: '#81C784',
+                            backgroundColor: 'rgba(129, 199, 132, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Realistic',
+                            data: data.realistic,
+                            borderColor: '#2E7D32',
+                            borderWidth: 3,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Pessimistic',
+                            data: data.pessimistic,
+                            borderColor: '#E57373',
+                            borderDash: [5, 5],
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                    scales: { y: { beginAtZero: true, grid: { color: '#EEE' } }, x: { grid: { display: false } } }
+                }
+            });
+        }
+
+        function renderPriceChart(data) {
+            const ctx = document.getElementById('priceChart').getContext('2d');
+            if (priceChart) priceChart.destroy();
+
+            priceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.months,
+                    datasets: [{
+                        label: 'Market Price',
+                        data: data.prices,
+                        backgroundColor: data.prices.map((p, i) => 
+                            data.months[i] === data.bestMonth ? '#F9A825' : '#81C784'
+                        ),
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true }, x: { grid: { display: false } } }
+                }
+            });
+        }
+
+        function shareResults() {
+            if (navigator.share) {
+                navigator.share({
+                    title: 'My YieldOracle Forecast',
+                    text: `Check out my ${farmerData.crop} forecast for ${farmerData.region}! Predicted yield: ${aiResponse.yield.totalKg} kg.`,
+                    url: window.location.href
+                });
+            } else {
+                showError("Sharing is not supported on this browser.");
+            }
+        }
+    </script>
+</body>
+</html>
