@@ -486,16 +486,48 @@
             z-index: 2000;
             display: none;
         }
+        /* Feedback Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 3000;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 400px;
+        }
+        .star { cursor: pointer; font-size: 1.5rem; }
+        .star.active { color: #F9A825; }
     </style>
 </head>
 <body>
 
-    <div class="api-key-banner">
-        🔑 Gemini API Key: <input type="password" id="apiKeyInput" placeholder="Enter your Gemini API key..." onchange="saveApiKey()">
-        <span style="opacity: 0.6; margin-left: 10px;">(Stored locally)</span>
+    <!-- Feedback Modal -->
+    <div id="feedbackModal" class="modal">
+        <div class="modal-content">
+            <h3>Rate Forecast</h3>
+            <div id="starRating">
+                <span class="star" onclick="setRating(1)">★</span>
+                <span class="star" onclick="setRating(2)">★</span>
+                <span class="star" onclick="setRating(3)">★</span>
+                <span class="star" onclick="setRating(4)">★</span>
+                <span class="star" onclick="setRating(5)">★</span>
+            </div>
+            <textarea id="feedbackComment" placeholder="Optional comments..." style="width: 100%; margin: 10px 0;"></textarea>
+            <button class="btn btn-green" onclick="submitFeedback()">Submit</button>
+            <button class="btn btn-outline" onclick="closeFeedbackModal()">Cancel</button>
+        </div>
     </div>
-
-    <!-- Screen 1: Landing -->
     <section id="screen-landing" class="screen active">
         <div class="hero">
             <div class="hero-content container">
@@ -517,6 +549,7 @@
                         <label>Farmer Name</label>
                         <input type="text" id="farmerName" required placeholder="Enter your name">
                     </div>
+                    <button type="button" class="btn btn-outline" style="width: 100%; margin-bottom: 20px;" onclick="getLocation()">📍 Use My Location</button>
                     <div class="form-group">
                         <label>Country</label>
                         <select id="country" required>
@@ -647,6 +680,10 @@
                     </div>
                 </div>
 
+                <div class="card col-12" style="text-align: center;">
+                    <button class="btn btn-primary" onclick="openFeedbackModal()">Rate Forecast</button>
+                </div>
+
                 <!-- Section C: Risk Alerts -->
                 <div class="col-12">
                     <h3>Risk Assessment</h3>
@@ -714,20 +751,60 @@
         let priceChart = null;
         let farmerData = {};
         let aiResponse = null;
+        let currentRating = 0;
 
-        // Initialize API Key from localStorage
-        document.getElementById('apiKeyInput').value = localStorage.getItem('gemini_api_key') || '';
-
-        function saveApiKey() {
-            const key = document.getElementById('apiKeyInput').value;
-            localStorage.setItem('gemini_api_key', key);
-        }
 
         function navigateTo(screenId) {
             document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
             document.getElementById(screenId).classList.add('active');
             currentScreen = screenId;
             window.scrollTo(0, 0);
+        }
+
+        const translations = {
+            English: { "Rate Forecast": "Rate Forecast", "Submit": "Submit", "Cancel": "Cancel", "Farm Details": "Farm Details", "Analyze My Farm →": "Analyze My Farm →", "Back": "Back" },
+            Hausa: { "Rate Forecast": "Yi kima", "Submit": "Aika", "Cancel": "Soke", "Farm Details": "Bayanan Gona", "Analyze My Farm →": "Yi binciken gonata →", "Back": "Baya" },
+            Yoruba: { "Rate Forecast": "Ṣe ayẹwo", "Submit": "Fi ranṣẹ", "Cancel": "Fagilee", "Farm Details": "Alaye oko", "Analyze My Farm →": "Ṣe ayẹwo oko mi →", "Back": "Pada" },
+            French: { "Rate Forecast": "Évaluer", "Submit": "Soumettre", "Cancel": "Annuler", "Farm Details": "Détails de la ferme", "Analyze My Farm →": "Analyser ma ferme →", "Back": "Retour" },
+            Twi: { "Rate Forecast": "Fa nea wopɛ", "Submit": "Fa kɔ", "Cancel": "Sane", "Farm Details": "Fie ho nsɛm", "Analyze My Farm →": "Fa me fie kɔ →", "Back": "Sane" }
+        };
+
+        function translateUI(lang) {
+            const elements = {
+                "Rate Forecast": document.querySelector('button[onclick="openFeedbackModal()"]'),
+                "Submit": document.querySelector('button[onclick="submitFeedback()"]'),
+                "Cancel": document.querySelector('button[onclick="closeFeedbackModal()"]'),
+                "Farm Details": document.querySelector('#screen-form h2'),
+                "Analyze My Farm →": document.querySelector('button[type="submit"]'),
+                "Back": document.querySelector('button[onclick="navigateTo(\'screen-landing\')"]')
+            };
+            
+            for (const [key, element] of Object.entries(elements)) {
+                if (element && translations[lang] && translations[lang][key]) {
+                    element.innerText = translations[lang][key];
+                }
+            }
+        }
+
+        function openFeedbackModal() {
+            document.getElementById('feedbackModal').style.display = 'flex';
+        }
+
+        function closeFeedbackModal() {
+            document.getElementById('feedbackModal').style.display = 'none';
+        }
+
+        function setRating(r) {
+            currentRating = r;
+            document.querySelectorAll('.star').forEach((s, i) => s.classList.toggle('active', i < r));
+        }
+
+        function submitFeedback() {
+            const comment = document.getElementById('feedbackComment').value;
+            const feedback = { rating: currentRating, comment, farmer: farmerData, ai: aiResponse };
+            console.log("Feedback submitted:", feedback);
+            alert("Thank you for your feedback!");
+            closeFeedbackModal();
         }
 
         function updateRangeValue(val) {
@@ -745,12 +822,6 @@
         async function handleFormSubmit(event) {
             event.preventDefault();
             
-            const apiKey = localStorage.getItem('gemini_api_key');
-            if (!apiKey) {
-                showError("Please enter your Gemini API key at the top of the page.");
-                return;
-            }
-
             farmerData = {
                 name: document.getElementById('farmerName').value,
                 country: document.getElementById('country').value,
@@ -832,84 +903,40 @@
         }
 
         async function fetchAIForecast(farmer, weather) {
-            const apiKey = localStorage.getItem('gemini_api_key');
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=${apiKey}`;
-
-            const systemPrompt = `
-                You are YieldOracle, an expert agricultural AI for West Africa.
-                Based on the following farmer data and current weather, generate a detailed harvest forecast.
-                
-                Farmer Data:
-                - Name: ${farmer.name}
-                - Location: ${farmer.region}, ${farmer.country}
-                - Crop: ${farmer.crop}
-                - Farm Size: ${farmer.farmSize} hectares
-                - Season: ${farmer.season}
-                - Soil: ${farmer.soil}
-                - Language: ${farmer.language}
-                
-                Current Weather:
-                - Temp: ${weather.temp}°C
-                - Humidity: ${weather.humidity}%
-                
-                Return a JSON object with exactly this structure:
-                {
-                    "yield": {
-                        "totalKg": number,
-                        "perHectare": number,
-                        "qualityScore": number (0-100),
-                        "revenue": string (formatted with currency symbol)
-                    },
-                    "risks": [
-                        { "type": "Weather", "level": "low|medium|high", "desc": "string", "icon": "🌦️" },
-                        { "type": "Pest", "level": "low|medium|high", "desc": "string", "icon": "🐛" },
-                        { "type": "Disease", "level": "low|medium|high", "desc": "string", "icon": "🦠" },
-                        { "type": "Market", "level": "low|medium|high", "desc": "string", "icon": "💰" }
-                    ],
-                    "calendar": {
-                        "planting": [month_indices],
-                        "growing": [month_indices],
-                        "harvest": [month_indices]
-                    },
-                    "chartData": {
-                        "optimistic": [12 numbers],
-                        "realistic": [12 numbers],
-                        "pessimistic": [12 numbers]
-                    },
-                    "recommendations": [
-                        { "title": "string", "text": "string", "icon": "emoji" }
-                    ],
-                    "priceForecast": {
-                        "months": ["Month1", ...],
-                        "prices": [6 numbers],
-                        "bestMonth": "string"
-                    }
-                }
-                
-                IMPORTANT: 
-                1. All text (titles, descriptions, recommendations) MUST be in ${farmer.language}.
-                2. Yield numbers must be realistic for ${farmer.crop} in ${farmer.country}.
-                3. Currency for revenue: NGN for Nigeria, GHS for Ghana, XOF for others.
-                4. Return ONLY valid JSON.
-            `;
-
-            const response = await fetch(url, {
+            const response = await fetch('/api/forecast', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: systemPrompt }] }],
-                    generationConfig: { responseMimeType: "application/json" }
-                })
+                body: JSON.stringify({ farmer, weather })
             });
 
-            if (!response.ok) throw new Error("Gemini API error");
+            if (!response.ok) throw new Error("Backend API error");
             
-            const data = await response.json();
-            const text = data.candidates[0].content.parts[0].text;
-            return JSON.parse(text);
+            return await response.json();
         }
 
-        // Dashboard Population
+        function getLocation() {
+            if (navigator.geolocation) {
+                document.getElementById('loadingStatus').innerText = "Fetching your location...";
+                navigator.geolocation.getCurrentPosition(showPosition, showError);
+            } else {
+                showError("Geolocation is not supported by this browser.");
+            }
+        }
+
+        function showPosition(position) {
+            const lat = position.coords.latitude;
+            const lon = position.coords.longitude;
+            document.getElementById('loadingStatus').innerText = "Fetching address...";
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`)
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('region').value = data.address.state || data.address.city || data.address.village || '';
+                    document.getElementById('country').value = data.address.country || '';
+                    document.getElementById('loadingStatus').innerText = "Location updated!";
+                })
+                .catch(error => showError("Could not fetch address."));
+        }
+
         function populateDashboard(farmer, weather, ai) {
             // Summary
             document.getElementById('dashFarmerName').innerText = farmer.name;
